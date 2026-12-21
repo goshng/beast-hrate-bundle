@@ -54,6 +54,8 @@ jobs:
       - name: Assemble portable bundle
         run: |
           mkdir -p bundle/beast bundle/bin
+          ls -la work/beast-mcmc
+          find work/beast-mcmc -maxdepth 3 -iname "*dist*" -o -iname "*.jar"
           cp -r work/beast-mcmc/dist/* bundle/beast/
 
           cat <<'EOF' > bundle/bin/run-beast
