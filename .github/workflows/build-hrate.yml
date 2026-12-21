@@ -53,10 +53,9 @@ jobs:
 
       - name: Assemble portable bundle
         run: |
-          mkdir -p bundle/beast bundle/bin
-          ls -la work/beast-mcmc
-          find work/beast-mcmc -maxdepth 3 -iname "*dist*" -o -iname "*.jar"
-          cp -r work/beast-mcmc/dist/* bundle/beast/
+          mkdir -p bundle/beast/lib bundle/bin
+          cp -r work/beast-mcmc/build/dist/* bundle/beast/
+          cp -r work/beast-mcmc/lib/* bundle/beast/lib/
 
           cat <<'EOF' > bundle/bin/run-beast
           #!/usr/bin/env bash
@@ -64,10 +63,9 @@ jobs:
           ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
           export LD_LIBRARY_PATH="${ROOT_DIR}/beagle/lib:${ROOT_DIR}/beagle/lib64:${LD_LIBRARY_PATH:-}"
 
-          # Adjust the main JAR name if your ant dist target outputs a different filename
-          BEAST_JAR="$(find "${ROOT_DIR}/beast" -maxdepth 2 -name "beast.jar" | head -n 1)"
-          if [[ -z "${BEAST_JAR}" ]]; then
-            echo "Could not find beast.jar under ${ROOT_DIR}/beast" >&2
+          BEAST_JAR="${ROOT_DIR}/beast/beast.jar"
+          if [[ ! -f "${BEAST_JAR}" ]]; then
+            echo "Could not find ${BEAST_JAR}" >&2
             exit 1
           fi
 
@@ -76,7 +74,7 @@ jobs:
           EOF
           chmod +x bundle/bin/run-beast
 
-          tar -czf beast-hmc-clock-linux-x86_64.tar.gz -C bundle .
+          tar -czf beast-hrate-bundle-linux-x86_64.tar.gz -C bundle .
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
