@@ -37,13 +37,14 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake git ant ca-certificates
+            build-essential cmake git ant ca-certificates gnupg
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
+          verify-signature: false
 
       - name: Clone branches
         run: |
@@ -53,11 +54,14 @@ jobs:
 
       - name: Build beagle-lib (hrate)
         run: |
+          BASE_FLAGS="-O3 -march=x86-64-v3 -mno-avx512f -mno-avx512vl -mno-evex512"
           cmake -S work/beagle-lib -B work/beagle-lib/build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PWD/bundle/beagle" \
             -DBUILD_CUDA=OFF \
-            -DBUILD_OPENCL=OFF
+            -DBUILD_OPENCL=OFF \
+            -DCMAKE_C_FLAGS="${BASE_FLAGS}" \
+            -DCMAKE_CXX_FLAGS="${BASE_FLAGS}"
           cmake --build work/beagle-lib/build -j"$(nproc)"
           cmake --install work/beagle-lib/build
 
