@@ -54,7 +54,7 @@ jobs:
 
       - name: Build beagle-lib (hrate)
         run: |
-          BASE_FLAGS="-O3 -march=x86-64-v3 -mno-avx512f -mno-avx512vl -mno-evex512"
+          BASE_FLAGS="-O3 -march=x86-64-v3 -mno-avx512f -mno-avx512vl"
           cmake -S work/beagle-lib -B work/beagle-lib/build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PWD/bundle/beagle" \
