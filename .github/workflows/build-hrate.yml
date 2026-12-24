@@ -62,7 +62,9 @@ jobs:
       - name: Build beagle-lib (hrate + flag-bits.patch)
         run: |
           PATCH_PATH=""
-          if [[ -f "scripts/flag-bits.patch" ]]; then
+          if [[ -f "patch/flag-bits.patch" ]]; then
+            PATCH_PATH="$PWD/patch/flag-bits.patch"
+          elif [[ -f "scripts/flag-bits.patch" ]]; then
             PATCH_PATH="$PWD/scripts/flag-bits.patch"
           elif [[ -f "flag-bits.patch" ]]; then
             PATCH_PATH="$PWD/flag-bits.patch"
