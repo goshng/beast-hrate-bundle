@@ -49,8 +49,8 @@ jobs:
       - name: Build OpenBLAS 0.3.28 (NOFORTRAN, C_LAPACK)
         run: |
           git clone --depth 1 --branch v0.3.28 https://github.com/OpenMathLib/OpenBLAS.git openblas-src
-          make -C openblas-src NOFORTRAN=1 C_LAPACK=1 -j"$(nproc)"
-          make -C openblas-src PREFIX="$PWD/openblas" install
+          make -C openblas-src TARGET=HASWELL NOFORTRAN=1 C_LAPACK=1 -j"$(nproc)"
+          make -C openblas-src TARGET=HASWELL PREFIX="$PWD/openblas" install
 
       - name: Clone pinned repositories
         run: |
