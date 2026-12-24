@@ -20,13 +20,6 @@ make unpack env check
 
 ```
 
-If you downloaded a GitHub Actions `.zip` instead of a release tarball:
-
-```bash
-make unpack ARCHIVE=beast-hrate-bench-linux-x64-ubuntu22.zip check
-
-```
-
 3. Run the smoke test:
 
 ```bash

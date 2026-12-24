@@ -4,11 +4,14 @@ ROOT_DIR := $(CURDIR)
 # Point to whichever file you manually downloaded:
 # - Release tarball: beast-hrate-bench-linux-x86_64-ubuntu22.tar.gz
 # - Actions zip:     beast-hrate-bench-linux-x64-ubuntu22.zip
-ARCHIVE ?= $(ROOT_DIR)/beast-hrate-bench-linux-x86_64-ubuntu22.tar.gz
+TARBALL_ARCHIVE := $(ROOT_DIR)/beast-hrate-bench-linux-x86_64-ubuntu22.tar.gz
+ZIP_ARCHIVE     := $(ROOT_DIR)/beast-hrate-bench-linux-x64-ubuntu22.zip
+ARCHIVE         ?= $(if $(wildcard $(TARBALL_ARCHIVE)),$(TARBALL_ARCHIVE),$(ZIP_ARCHIVE))
 CHECKSUMS ?= $(ROOT_DIR)/SHA256SUMS.txt
 
 override OPENBLAS := $(ROOT_DIR)/openblas/lib/libopenblas.a
 WORK ?= $(ROOT_DIR)/work
+XML ?= $(ROOT_DIR)/xml
 LOG_DIR := $(WORK)/logs
 
 VENV_PYTHON ?= $(ROOT_DIR)/venv/bin/python
@@ -16,7 +19,7 @@ PYTHON ?= $(if $(wildcard $(VENV_PYTHON)),$(VENV_PYTHON),python3)
 
 TARGET ?= beast
 SITES ?= 1k
-ARGS ?=
+ARGS ?= --no-wait
 
 export OPENBLAS
 export WORK
@@ -84,7 +87,8 @@ env:
 check:
 	@test -f "$(OPENBLAS)" || { echo "Missing OPENBLAS: $(OPENBLAS)" >&2; exit 1; }
 	@test -d "$(WORK)" || { echo "Missing WORK: $(WORK)" >&2; exit 1; }
-	@test -f "$(ROOT_DIR)/scripts/run_beast.py" || { echo "Missing scripts/run_beast.py" >&2; exit 1; }
+	@test -d "$(XML)" || { echo "Missing xml: $(XML): copy from 12222026.zip" >&2; exit 1; }
+	@test -f "$(ROOT_DIR)/scripts/run_beast.py" || { echo "Missing scripts/run_beast.py: copy from 12222026.zip" >&2; exit 1; }
 	@test -f "$(ROOT_DIR)/scripts/run_hratebench.py" || { echo "Missing scripts/run_hratebench.py" >&2; exit 1; }
 	@test -x "$(ROOT_DIR)/bench.sh" || { echo "Missing or non-executable bench.sh" >&2; exit 1; }
 	@echo "OPENBLAS=$(OPENBLAS)"
@@ -102,6 +106,10 @@ hratebench: check
 
 compare: check
 	$(PYTHON) "$(ROOT_DIR)/scripts/compare.py" $(ARGS)
+
+fg: check
+	@mkdir -p "$(LOG_DIR)"
+	WORK="$(WORK)" "$(ROOT_DIR)/bench.sh" "$(TARGET)" --sites "$(SITES)" $(ARGS)
 
 bg: check
 	@mkdir -p "$(LOG_DIR)"
