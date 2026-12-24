@@ -6,10 +6,11 @@ An installation packaging for beagle-lib@hrate and beast-mcmc@hmc-clock that Xia
 
 1. Download the release tarball for your OS (`ubuntu22` or `ubuntu24`) and `SHA256SUMS.txt` from the GitHub Releases page into an empty folder, then place the `Makefile` next to them:
 
-   ```bash
-   mkdir -p beast-bench && cd beast-bench
-   # Download beast-hrate-bench-linux-x86_64-ubuntu22.tar.gz (or ubuntu24) and SHA256SUMS.txt
-   ```
+```bash
+git clone https://github.com/goshng/beast-hrate-bundle.git
+cd beast-hrate-bundle
+# Copy xml and scripts from 12222026.zip
+```
 
 2. Verify, unpack, sync Python dependencies (if `uv` is installed), and check paths:
 
