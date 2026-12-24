@@ -11,8 +11,6 @@ An installation packaging for beagle-lib@hrate and beast-mcmc@hmc-clock that Xia
    # Download beast-hrate-bench-linux-x86_64-ubuntu22.tar.gz (or ubuntu24) and SHA256SUMS.txt
    ```
 
-````
-
 2. Verify, unpack, sync Python dependencies (if `uv` is installed), and check paths:
 
 ```bash
@@ -24,6 +22,13 @@ make unpack env check
 
 ```bash
 make beast-smoke
+
+```
+
+4. Run a benchmark in the foreground:
+
+```bash
+make fg
 
 ```
 
@@ -50,4 +55,6 @@ make clean              # keep downloaded archive; use distclean to remove venvs
 - **Stale `OPENBLAS` path:** The `Makefile` overrides `OPENBLAS` to `$(ROOT_DIR)/openblas/lib/libopenblas.a`, so external shell exports should not break `make check`. If a wrapper script still complains, run `unset OPENBLAS`.
 - **Missing `uv`:** `make env` skips safely and falls back to `venv/bin/python` or `python3`.
 
-````
+```
+
+```
