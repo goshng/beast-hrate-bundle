@@ -28,6 +28,10 @@ jobs:
     container:
       image: ${{ matrix.container_image }}
 
+    defaults:
+      run:
+        shell: bash
+
     steps:
       - name: Check out packaging repo
         uses: actions/checkout@v7
@@ -62,9 +66,6 @@ jobs:
       - name: Build beagle-lib (hrate + flag-bits.patch)
         run: |
           PATCH_PATH=""
-          pwd
-          ls -la
-          ls -la patch 2>/dev/null || true
           if [[ -f "patch/flag-bits.patch" ]]; then
             PATCH_PATH="$PWD/patch/flag-bits.patch"
           elif [[ -f "scripts/flag-bits.patch" ]]; then
@@ -72,7 +73,7 @@ jobs:
           elif [[ -f "flag-bits.patch" ]]; then
             PATCH_PATH="$PWD/flag-bits.patch"
           else
-            echo "flag-bits.patch not found in scripts/ or repo root" >&2
+            echo "flag-bits.patch not found in patch/, scripts/, or repo root" >&2
             exit 1
           fi
 
