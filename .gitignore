@@ -5,9 +5,13 @@ bin-release/
 [Bb]in/
 test/
 scripts/
+scripts_old/
 run/
 12222026/
 t/
+xml/
+work/
+openblas/
 
 # Other files and folders
 .settings/
@@ -15,6 +19,8 @@ t/
 # Executables
 *.swf
 *.air
+*.tar.gz
+*.zip
 *.ipa
 *.apk
 
