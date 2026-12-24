@@ -4,6 +4,9 @@ bin-release/
 [Oo]bj/
 [Bb]in/
 test/
+scripts/
+run/
+12222026/
 
 # Other files and folders
 .settings/

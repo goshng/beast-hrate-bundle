@@ -1,15 +1,15 @@
-name: Build BEAST hmc-clock + BEAGLE hrate
+name: Build BEAST hmc-clock + BEAGLE hrate/ne benchmark
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 4 * * 1" # Weekly rebuild to track upstream branch updates
+    - cron: "0 4 * * 1"
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: write # Needed only when attaching files to a GitHub Release on tag pushes
+  contents: write
 
 jobs:
   build-linux-x64:
@@ -46,41 +46,97 @@ jobs:
           java-version: "17"
           verify-signature: false
 
-      - name: Clone branches
+      - name: Build OpenBLAS 0.3.28 (NOFORTRAN, C_LAPACK)
         run: |
-          mkdir -p work && cd work
-          git clone --depth 1 -b hrate https://github.com/beagle-dev/beagle-lib.git
-          git clone --depth 1 -b hmc-clock https://github.com/beast-dev/beast-mcmc.git
+          git clone --depth 1 --branch v0.3.28 https://github.com/OpenMathLib/OpenBLAS.git openblas-src
+          make -C openblas-src NOFORTRAN=1 C_LAPACK=1 -j"$(nproc)"
+          make -C openblas-src PREFIX="$PWD/openblas" install
 
-      - name: Build beagle-lib (hrate)
+      - name: Clone pinned repositories
         run: |
+          mkdir -p work
+          git clone --branch hrate https://github.com/beagle-dev/beagle-lib.git work/src-hrate
+          git clone --no-checkout work/src-hrate work/src-ne
+          git clone --branch hmc-clock https://github.com/beast-dev/beast-mcmc.git work/beast-mcmc
+
+      - name: Build beagle-lib (hrate + flag-bits.patch)
+        run: |
+          PATCH_PATH=""
+          if [[ -f "scripts/flag-bits.patch" ]]; then
+            PATCH_PATH="$PWD/scripts/flag-bits.patch"
+          elif [[ -f "flag-bits.patch" ]]; then
+            PATCH_PATH="$PWD/flag-bits.patch"
+          else
+            echo "flag-bits.patch not found in scripts/ or repo root" >&2
+            exit 1
+          fi
+
           BASE_FLAGS="-O3 -march=x86-64-v3 -mno-avx512f -mno-avx512vl"
-          cmake -S work/beagle-lib -B work/beagle-lib/build \
+          git -C work/src-hrate checkout -q -f acf09f35
+          git -C work/src-hrate apply "${PATCH_PATH}"
+
+          cmake -S work/src-hrate -B work/build-hrate \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$PWD/bundle/beagle" \
             -DBUILD_CUDA=OFF \
             -DBUILD_OPENCL=OFF \
+            -DBUILD_TINYGPU=OFF \
+            -DBUILD_METAL=OFF \
+            -DBUILD_OPENMP=OFF \
+            -DHRATEBENCH_LAPACK="$PWD/openblas/lib/libopenblas.a" \
             -DCMAKE_C_FLAGS="${BASE_FLAGS}" \
             -DCMAKE_CXX_FLAGS="${BASE_FLAGS}"
-          cmake --build work/beagle-lib/build -j"$(nproc)"
-          cmake --install work/beagle-lib/build
+          cmake --build work/build-hrate -j"$(nproc)"
 
-      - name: Build beast-mcmc (hmc-clock)
+      - name: Build beagle-lib (ne + hratebench from 772fc050)
         run: |
-          cd work/beast-mcmc
-          ant dist
+          BASE_FLAGS="-O3 -march=x86-64-v3 -mno-avx512f -mno-avx512vl"
+          git -C work/src-ne checkout -q -f 91db02fa
+          git -C work/src-ne checkout -q 772fc050 -- examples/hratetest/hratebench.cpp examples/CMakeLists.txt
 
-      - name: Assemble portable bundle
+          cmake -S work/src-ne -B work/build-ne \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_CUDA=OFF \
+            -DBUILD_OPENCL=OFF \
+            -DBUILD_TINYGPU=OFF \
+            -DBUILD_METAL=OFF \
+            -DBUILD_OPENMP=OFF \
+            -DHRATEBENCH_LAPACK="$PWD/openblas/lib/libopenblas.a" \
+            -DCMAKE_C_FLAGS="${BASE_FLAGS}" \
+            -DCMAKE_CXX_FLAGS="${BASE_FLAGS}"
+          cmake --build work/build-ne -j"$(nproc)"
+
+      - name: Build beast-mcmc (hmc-clock @ 37f5246a8)
         run: |
-          ARCHIVE_NAME="beast-hrate-bundle-linux-x86_64-${{ matrix.target }}.tar.gz"
-          mkdir -p bundle/beast/lib bundle/bin
-          cp -r work/beast-mcmc/build/dist/* bundle/beast/
-          cp -r work/beast-mcmc/lib/* bundle/beast/lib/
+          git -C work/beast-mcmc checkout -q 37f5246a8
+          (cd work/beast-mcmc && ant compile-all)
+          test -f work/beast-mcmc/build/dr/app/beast/BeastMain.class
+
+      - name: Verify hratebench and JNI outputs
+        run: |
+          for b in work/build-hrate work/build-ne; do
+            ls -la "$b/examples/hratebench"
+            find "$b/libhmsbeagle/JNI" -maxdepth 1 -name '*jni*' \
+              \( -name '*.so' -o -name '*.dylib' -o -name '*.jnilib' \) | grep -q .
+          done
+
+      - name: Assemble benchmark bundle
+        run: |
+          ARCHIVE_NAME="beast-hrate-bench-linux-x86_64-${{ matrix.target }}.tar.gz"
+          mkdir -p bundle/work bundle/bin
+
+          cp -r work/build-hrate bundle/work/build-hrate
+          cp -r work/build-ne bundle/work/build-ne
+          mkdir -p bundle/work/beast-mcmc
+          cp -r work/beast-mcmc/build bundle/work/beast-mcmc/build
+          cp -r work/beast-mcmc/lib bundle/work/beast-mcmc/lib
+          cp -r openblas bundle/openblas
 
           {
             echo "target: ${{ matrix.target }} (${{ matrix.container_image }})"
-            echo "beagle-lib (hrate): $(git -C work/beagle-lib rev-parse HEAD)"
-            echo "beast-mcmc (hmc-clock): $(git -C work/beast-mcmc rev-parse HEAD)"
+            echo "src-hrate: $(git -C work/src-hrate rev-parse HEAD) + flag-bits.patch"
+            echo "src-ne: $(git -C work/src-ne rev-parse HEAD) (hratebench from 772fc050)"
+            echo "beast-mcmc: $(git -C work/beast-mcmc rev-parse HEAD)"
+            echo "openblas: v0.3.28 (NOFORTRAN=1 C_LAPACK=1)"
             echo "built_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } > bundle/BUILD_INFO.txt
 
@@ -88,16 +144,15 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-          export LD_LIBRARY_PATH="${ROOT_DIR}/beagle/lib:${ROOT_DIR}/beagle/lib64:${LD_LIBRARY_PATH:-}"
+          BUILD_DIR="${BEAGLE_BUILD_DIR:-${ROOT_DIR}/work/build-hrate}"
+          L="${BUILD_DIR}/libhmsbeagle"
 
-          BEAST_JAR="${ROOT_DIR}/beast/beast.jar"
-          if [[ ! -f "${BEAST_JAR}" ]]; then
-            echo "Could not find ${BEAST_JAR}" >&2
-            exit 1
-          fi
-
-          exec java -Djava.library.path="${ROOT_DIR}/beagle/lib:${ROOT_DIR}/beagle/lib64" \
-            -jar "${BEAST_JAR}" "$@"
+          export LD_LIBRARY_PATH="${L}/CPU:${L}:${L}/JNI:${LD_LIBRARY_PATH:-}"
+          exec java \
+            -Xms1g -Xmx6g -XX:+UseSerialGC \
+            -Djava.library.path="${L}/JNI:${L}" \
+            -cp "${ROOT_DIR}/work/beast-mcmc/build:${ROOT_DIR}/work/beast-mcmc/lib/*:${ROOT_DIR}/work/beast-mcmc/src" \
+            dr.app.beast.BeastMain "$@"
           EOF
           chmod +x bundle/bin/run-beast
 
@@ -106,8 +161,8 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v7
         with:
-          name: beast-hrate-bundle-linux-x64-${{ matrix.target }}
-          path: beast-hrate-bundle-linux-x86_64-${{ matrix.target }}.tar.gz
+          name: beast-hrate-bench-linux-x64-${{ matrix.target }}
+          path: beast-hrate-bench-linux-x86_64-${{ matrix.target }}.tar.gz
           if-no-files-found: error
 
       - name: Publish GitHub Release on tag push
@@ -115,7 +170,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
-          ARCHIVE_NAME: beast-hrate-bundle-linux-x86_64-${{ matrix.target }}.tar.gz
+          ARCHIVE_NAME: beast-hrate-bench-linux-x86_64-${{ matrix.target }}.tar.gz
         run: |
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
             gh release upload "${TAG_NAME}" "${ARCHIVE_NAME}" --clobber
