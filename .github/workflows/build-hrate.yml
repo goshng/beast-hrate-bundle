@@ -135,6 +135,7 @@ jobs:
           mkdir -p bundle/work/beast-mcmc
           cp -r work/beast-mcmc/build bundle/work/beast-mcmc/build
           cp -r work/beast-mcmc/lib bundle/work/beast-mcmc/lib
+          cp -r work/beast-mcmc/src bundle/work/beast-mcmc/src
           cp -r openblas bundle/openblas
 
           {
