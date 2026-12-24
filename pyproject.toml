@@ -2,7 +2,7 @@
 name = "beast-hrate-bench"
 version = "0.1.0"
 description = "Reproducibility and benchmark runner scripts for BEAST hmc-clock and BEAGLE hrate/ne"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "numpy==2.5.4",
     "scipy==1.18.1",

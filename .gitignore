@@ -12,6 +12,7 @@ t/
 xml/
 work/
 openblas/
+BUILD_INFO.txt
 
 # Other files and folders
 .settings/
